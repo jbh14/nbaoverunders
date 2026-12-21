@@ -7,13 +7,15 @@
 		<tr>
 			<th>Player</th>
 			<!-- <th>Picks</th> -->
-			<th>Points</th>
+			<th>Projected Points</th>
+			<th>Venmo Received</th>
 		</tr>
 		{{range .Entries}}
 		<tr>
 			<td><a href='/entry/view?id={{.ID}}'>{{.PlayerName}}</a></td>
 			<!-- <td>PicksCount</td> --> 
 			<td>{{.Points}}</td>
+			<td>{{.VenmoReceived}}</td>
 		</tr>
 		{{end}}
 	</table>

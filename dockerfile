@@ -38,5 +38,7 @@ EXPOSE 4000
 # Run the Go app
 CMD ["./nbaoverunders"]
 
-# docker build --platform linux/amd64 -t jbh14/nbaoverunders_amd:17 .
-# docker push jbh14/nbaoverunders_amd:17
+# Deploy to Cloud Run via Artifact Registry (run from repo root; bump the tag each deploy):
+# docker build --platform linux/amd64 -t us-central1-docker.pkg.dev/brendan-test-go-app/nba/nbaoverunders_amd:23 .
+# docker push us-central1-docker.pkg.dev/brendan-test-go-app/nba/nbaoverunders_amd:23
+# gcloud run deploy nbaoverunders-amd --image us-central1-docker.pkg.dev/brendan-test-go-app/nba/nbaoverunders_amd:23 --region us-central1

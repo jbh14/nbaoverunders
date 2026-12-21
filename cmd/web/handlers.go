@@ -75,7 +75,7 @@ func (app *application) entryCreate(w http.ResponseWriter, r *http.Request) {
 	// Create some variables holding dummy data. We'll remove these later on
 	// during the build.
 	playername := "Dan Phelan"
-	year := 2025
+	year := models.CurrentSeason
 
 	// Logging for troubleshooting
 	app.logger.Info(fmt.Sprintf("Attempting to insert entry: playername=%s, year=%d", playername, year))

@@ -40,8 +40,9 @@
 					{{else if .LockSelected}}
 						LOCK
 					{{end}}
+					{{if .HotTakeSelected}} HOT TAKE{{end}}
 				</td>
-				<td>{{printf "%.1f" .Points}}</td>
+				<td>{{printf "%.1f" .Points}}{{if .HotTakeBonus}} (incl. +{{printf "%.0f" .HotTakeBonus}} hot take){{end}}</td>
 			</tr>
 			{{end}}
 			</table>

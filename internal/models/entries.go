@@ -7,14 +7,18 @@ import (
 	"time"
 )
 
+// CurrentSeason is the season start year shown on the site.
+const CurrentSeason = 2026
+
 type Entry struct {
-	ID         int
-	PlayerName string
-	Year       int
-	Points     float32
-	Created    time.Time
-	Picks      []Pick
-	Lock       string
+	ID            int
+	PlayerName    string
+	Year          int
+	Points        float32
+	Created       time.Time
+	Picks         []Pick
+	Lock          string
+	VenmoReceived bool
 }
 
 type Pick struct {
@@ -28,6 +32,8 @@ type Pick struct {
 	OverSelected        bool
 	LockSelected        bool
 	NosweatLockSelected bool
+	HotTakeSelected     bool
+	HotTakeBonus        float32
 	Points              float32
 }
 
@@ -95,15 +101,16 @@ func (m *EntryModel) Get(id int) (Entry, error) {
 				s.losses_projected,
 				p.over_selected, 
 				p.lock_selected,
-				p.nosweat_lock_selected
+				p.nosweat_lock_selected,
+				COALESCE(p.hot_take_selected, FALSE)
 			FROM nbaoverunders.picks p
 			INNER JOIN teamseasons s ON p.teamseason_id = s.id
 			INNER JOIN teams t ON s.team_id = t.id
-			WHERE s.season_start_year = 2025
+			WHERE s.season_start_year = ?
 		     AND p.entry = ? 
 			 ORDER BY t.teamname ASC;`
 
-	pickrows, err2 := m.DB.Query(stmt2, id)
+	pickrows, err2 := m.DB.Query(stmt2, CurrentSeason, id)
 	if err2 != nil {
 		return Entry{}, err2
 	}
@@ -137,6 +144,7 @@ func (m *EntryModel) Get(id int) (Entry, error) {
 			&pick.OverSelected,
 			&pick.LockSelected,
 			&pick.NosweatLockSelected,
+			&pick.HotTakeSelected,
 		)
 		if err != nil {
 			return Entry{}, err
@@ -173,6 +181,16 @@ func (m *EntryModel) Get(id int) (Entry, error) {
 
 		// Calculate the points based on the chosen wins value, over/under selection, and lock
 		points := (baseWins - float32(pick.WinsLine)) * float32(overUnderMultiplier) * float32(lockMultiplier)
+
+		// Hot take: +10 if the pick is right AND the team finishes 10+ wins from
+		// the line in the picked direction. Added after any doubling.
+		hotTakeBonus := float32(0)
+		margin := (baseWins - float32(pick.WinsLine)) * float32(overUnderMultiplier)
+		if pick.HotTakeSelected && margin >= 10 {
+			hotTakeBonus = 10
+		}
+		pick.HotTakeBonus = hotTakeBonus
+		points += hotTakeBonus
 
 		// Check if this is a no-sweat lock with negative points - if so, set points to 0
 		if pick.NosweatLockSelected && points < 0 {
@@ -222,12 +240,11 @@ func (m *EntryModel) Get(id int) (Entry, error) {
 
 // This will return the 10 most recently created entries.
 func (m *EntryModel) Latest() ([]Entry, error) {
-	stmt := `SELECT id, playername, points, year, created FROM nbaoverunders.entries
-	WHERE year = 2025 ORDER BY points DESC LIMIT 20`
-	// @TODO - year should be dynamic, defaulting to current year
+	stmt := `SELECT id, playername, points, year, venmo_received, created FROM nbaoverunders.entries
+	WHERE year = ? ORDER BY points DESC LIMIT 20`
 
 	// Query() method on the connection pool returns a sql.Rows resultset containing the query result
-	rows, err := m.DB.Query(stmt)
+	rows, err := m.DB.Query(stmt, CurrentSeason)
 	if err != nil {
 		return nil, err
 	}
@@ -253,7 +270,7 @@ func (m *EntryModel) Latest() ([]Entry, error) {
 		// Use rows.Scan() to copy the values from each field in the row to the
 		// new Entry object that we created
 		// arguments to row.Scan() must be pointers to the place you want to copy the data into
-		err = rows.Scan(&e.ID, &e.PlayerName, &e.Points, &e.Year, &e.Created)
+		err = rows.Scan(&e.ID, &e.PlayerName, &e.Points, &e.Year, &e.VenmoReceived, &e.Created)
 		if err != nil {
 			return nil, err
 		}
